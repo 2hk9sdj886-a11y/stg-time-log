@@ -1,6 +1,6 @@
 /* STG Time Log app. Local-first; Sync (sync.js) uploads to Supabase when signed in. */
 (function () {
-const APP_VERSION = "1.0.1";
+const APP_VERSION = "1.1.0";
 const LS = "stg-time-data";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -119,7 +119,7 @@ function trackView() {
   <section class="now ${r ? "run" : ""}" ${r ? `style="--pc:${okColor(rp.color)}"` : ""}>
     <div><div class="clock" id="clock">${clockTxt(r)}</div>
       <div class="job">${r ? `<span class="dot" style="background:${okColor(rp.color)}"></span>${esc(rp.wbs1)} · ${esc(rp.name)}<small>${esc([rp.wbs2, rp.wbs3].filter(Boolean).join(" · "))}${rp.wbs2 || rp.wbs3 ? " · " : ""}started ${tm(r.start)}</small>` : `Not tracking<small>${act.length ? "Tap a project below to start the clock" : "Add your projects to get started"}</small>`}</div></div>
-    <div class="nowside">${r ? `<button type="button" class="btn red" data-a="stop">Stop</button>` : ""}</div>
+    <div class="nowside">${r ? `<button type="button" class="btn red" data-a="stop">Stop</button>` : ""}${canPip && !pipWin ? `<button type="button" class="btn sm" data-a="pip" title="Float a mini timer above your other windows">Pop out</button>` : ""}</div>
     ${r ? `<div class="notebox"><input id="note" placeholder="What are you doing? e.g. RFI 14 response" value="${esc(r.note)}" aria-label="Note for current task" autocomplete="off"></div>` : ""}
   </section>
   <div class="sec"><h2>Switch to</h2><span class="mut">One tap stops the current job and starts the next</span></div>
@@ -177,7 +177,48 @@ function projView() {
 function render() {
   document.querySelectorAll(".tabs button").forEach(b => { if (b.dataset.tab === view) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   $("#main").innerHTML = view === "track" ? trackView() : view === "week" ? weekView() : projView();
+  renderPip();
 }
+/* ---------- floating mini timer (Document Picture-in-Picture, Chrome/Edge desktop) ---------- */
+const canPip = "documentPictureInPicture" in window;
+let pipWin = null;
+async function popOut() {
+  if (pipWin) return;
+  try { pipWin = await documentPictureInPicture.requestWindow({ width: 300, height: 440 }); }
+  catch (e) { toast("Couldn't open the mini timer"); return; }
+  const d = pipWin.document;
+  for (const ss of document.styleSheets) {
+    try { const st = d.createElement("style"); st.textContent = [...ss.cssRules].map(r => r.cssText).join("\n"); d.head.appendChild(st); }
+    catch (e) { if (ss.href) { const l = d.createElement("link"); l.rel = "stylesheet"; l.href = ss.href; d.head.appendChild(l); } }
+  }
+  d.title = "Time Log";
+  d.body.className = "pip";
+  d.body.addEventListener("click", ev => {
+    const t = ev.target.closest("button"); if (!t) return;
+    if (t.dataset.start) startJob(t.dataset.start);
+    else if (t.dataset.a === "stop") stopJob();
+  });
+  d.body.addEventListener("input", ev => {
+    if (ev.target.id !== "pnote") return;
+    const r = running(); if (!r) return;
+    r.note = ev.target.value; touch(r); persist();
+    clearTimeout(noteT); noteT = setTimeout(() => Sync.changed(), 1200);
+  });
+  pipWin.addEventListener("pagehide", () => { pipWin = null; render(); });
+  render();
+}
+function renderPip() {
+  if (!pipWin) return;
+  const d = pipWin.document, r = running(), rp = r && P(r.pid);
+  if (d.activeElement && d.activeElement.id === "pnote") return;
+  d.body.innerHTML = `<div class="mini ${r ? "run" : ""}" ${r ? `style="--pc:${okColor(rp.color)}"` : ""}>
+    <div class="clock" id="pclock">${clockTxt(r)}</div>
+    <div class="job">${r ? `<span class="dot" style="background:${okColor(rp.color)}"></span>${esc(rp.wbs1)} · ${esc(rp.name)}` : "Not tracking"}</div>
+    ${r ? `<input id="pnote" placeholder="Note" value="${esc(r.note)}" autocomplete="off" aria-label="Note"><button type="button" class="btn red sm" data-a="stop">Stop</button>` : ""}
+    <div class="grid">${active().map(p => `<button type="button" class="pj ${r && r.pid === p.id ? "on" : ""}" style="--pc:${okColor(p.color)}" data-start="${esc(p.id)}"><b>${esc(p.wbs1)}</b><span>${esc(p.name)}</span></button>`).join("")}</div>
+  </div>`;
+}
+
 function go(v) { view = v; if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); render(); window.scrollTo(0, 0); }
 
 /* ---------- sheets ---------- */
@@ -389,6 +430,7 @@ $("#main").addEventListener("click", ev => {
   if (a === "stop") stopJob();
   else if (a === "prev") { day = addDays(day, -1); render(); } else if (a === "next") { day = addDays(day, 1); render(); } else if (a === "today") { day = today(); render(); }
   else if (a === "wprev") { wk = addDays(wk, -7); render(); } else if (a === "wnext") { wk = addDays(wk, 7); render(); } else if (a === "wthis") { wk = mondayOf(today()); render(); }
+  else if (a === "pip") popOut();
   else if (a === "add") editEntry(null);
   else if (a === "padd") editProj(null);
   else if (a === "export") exportSheet();
@@ -407,6 +449,7 @@ window.addEventListener("hashchange", () => { const h = location.hash.slice(1); 
 let lastMin = new Date().getMinutes();
 setInterval(() => {
   const c = $("#clock"), r = running(); if (c && r) c.textContent = clockTxt(r);
+  const pc = pipWin && pipWin.document.getElementById("pclock"); if (pc && r) pc.textContent = clockTxt(r);
   const m = new Date().getMinutes();
   if (m !== lastMin && !$("#modal").classList.contains("open") && document.activeElement?.id !== "note" && document.activeElement?.id !== "dpick") { lastMin = m; if (view !== "projects") render(); }
 }, 1000);

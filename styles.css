@@ -92,3 +92,12 @@ hr{border:0;border-top:1px solid var(--line);margin:6px 0;width:100%}
 .install{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:6px;padding:10px 12px;margin-top:10px;font-size:14px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:600px){.now{grid-template-columns:1fr}.nowside{flex-direction:row}.ent{grid-template-columns:5.6em minmax(0,1fr) auto}.ent .h{display:none}.prow{grid-template-columns:auto minmax(0,1fr) auto}.prow .nm{grid-column:2}.prow .wbs{grid-column:2;grid-row:1}.prow .ed{grid-row:1/3;grid-column:3}.prow .dot{grid-row:1/3}table{font-size:14px}h1{font-size:26px}.row3{grid-template-columns:1fr 1fr}}
+
+/* floating mini timer */
+body.pip{padding:10px;min-height:0;overflow:auto}
+.mini{display:grid;gap:8px}
+.mini .clock{font-size:44px}.mini.run .clock{color:var(--pc,var(--redink))}
+.mini .job{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini input{min-height:38px;padding:6px 8px}
+.mini .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.mini .pj{min-height:50px;padding:6px 8px;border-left-width:6px}.mini .pj b{font-size:14px}

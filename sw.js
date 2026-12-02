@@ -1,5 +1,5 @@
 /* Offline support. Bump VERSION whenever app files change so phones pick up the update. */
-const VERSION = "stg-time-1.0.1";
+const VERSION = "stg-time-1.1.0";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./config.js", "./sync.js", "./app.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png"
