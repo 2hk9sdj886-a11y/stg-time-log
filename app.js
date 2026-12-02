@@ -1,6 +1,6 @@
 /* STG Time Log app. Local-first; Sync (sync.js) uploads to Supabase when signed in. */
 (function () {
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.0.1";
 const LS = "stg-time-data";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -326,7 +326,7 @@ function accountSheet() {
     <p style="margin:0">${esc(syncState.text)}</p>
     ${Sync.lastError ? `<div class="sync-err"><b>What went wrong</b><p style="margin:4px 0 0">${esc(Sync.lastError.hint || "Supabase returned an error.")}</p><code>${esc(Sync.lastError.raw)}</code></div>` : ""}
     <div class="actions"><button type="button" class="btn sm" id="syncNow">Sync now</button><button type="button" class="btn sm warn" id="signOut">Sign out</button></div>`;
-  else acct = `<p class="mut" style="margin:0">Sign in with your Fork Ahead login to sync between your phone and computer.</p>
+  else acct = `<p class="mut" style="margin:0">Sign in to sync between your phone and computer. Without signing in, everything stays on this device.</p>
     <label>Email<input id="em" type="email" autocomplete="username" inputmode="email"></label>
     <label>Password<input id="pw" type="password" autocomplete="current-password"></label>
     <p class="err" id="signErr"></p>
