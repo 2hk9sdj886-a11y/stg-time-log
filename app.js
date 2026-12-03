@@ -1,6 +1,6 @@
 /* STG Time Log app. Local-first; Sync (sync.js) uploads to Supabase when signed in. */
 (function () {
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.1.1";
 const LS = "stg-time-data";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
