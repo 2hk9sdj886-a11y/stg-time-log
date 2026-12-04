@@ -1,6 +1,6 @@
 /* STG Time Log app. Local-first; Sync (sync.js) uploads to Supabase when signed in. */
 (function () {
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.2.0";
 const LS = "stg-time-data";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -204,7 +204,13 @@ async function popOut() {
     r.note = ev.target.value; touch(r); persist();
     clearTimeout(noteT); noteT = setTimeout(() => Sync.changed(), 1200);
   });
-  pipWin.addEventListener("pagehide", () => { pipWin = null; render(); });
+  // The pop-out stays visible while the main window is hidden behind other apps, where the
+  // browser slows the main window's timers. So the pop-out runs its own clock and checks
+  // for changes from your other devices every 10 seconds.
+  pipWin.setInterval(updateClocks, 1000);
+  pipWin.setInterval(() => { if (navigator.onLine) Sync.now(); }, 10000);
+  pipWin.addEventListener("focus", () => Sync.now());
+  pipWin.addEventListener("pagehide", () => { pipWin = null; render(); Sync.now(); });
   render();
 }
 function renderPip() {
@@ -446,10 +452,13 @@ $("#main").addEventListener("input", ev => {
 $("#main").addEventListener("change", ev => { if (ev.target.id === "dpick" && ev.target.value) { day = ev.target.value; render(); } });
 window.addEventListener("hashchange", () => { const h = location.hash.slice(1); if (["track", "week", "projects"].includes(h) && h !== view) go(h); });
 
+function updateClocks() {
+  const r = running(), c = $("#clock"); if (c) c.textContent = clockTxt(r);
+  const pc = pipWin && pipWin.document.getElementById("pclock"); if (pc) pc.textContent = clockTxt(r);
+}
 let lastMin = new Date().getMinutes();
 setInterval(() => {
-  const c = $("#clock"), r = running(); if (c && r) c.textContent = clockTxt(r);
-  const pc = pipWin && pipWin.document.getElementById("pclock"); if (pc && r) pc.textContent = clockTxt(r);
+  updateClocks();
   const m = new Date().getMinutes();
   if (m !== lastMin && !$("#modal").classList.contains("open") && document.activeElement?.id !== "note" && document.activeElement?.id !== "dpick") { lastMin = m; if (view !== "projects") render(); }
 }, 1000);
@@ -463,7 +472,7 @@ Sync.init({
   setState: (data, fromRemote) => {
     const editing = document.activeElement && document.activeElement.id === "note";
     S = normalize(data); persist();
-    if (!$("#modal").classList.contains("open") && !editing) render();
+    if (!$("#modal").classList.contains("open") && !editing) render(); else renderPip();
   },
   onStatus: setSync
 });
