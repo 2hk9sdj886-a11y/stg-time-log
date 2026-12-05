@@ -1,6 +1,6 @@
 /* STG Time Log app. Local-first; Sync (sync.js) uploads to Supabase when signed in. */
 (function () {
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 const LS = "stg-time-data";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -210,8 +210,24 @@ async function popOut() {
   pipWin.setInterval(updateClocks, 1000);
   pipWin.setInterval(() => { if (navigator.onLine) Sync.now(); }, 10000);
   pipWin.addEventListener("focus", () => Sync.now());
-  pipWin.addEventListener("pagehide", () => { pipWin = null; render(); Sync.now(); });
+  pipWin.addEventListener("pagehide", () => { pipWin = null; render(); Sync.now(); showMain(); });
   render();
+  hideMain();
+}
+/* Minimize the main window while the pop-out is open, and bring it back when the pop-out
+   closes. Uses Chrome's window controls (window.minimize/restore), which need the
+   "manage windows" permission; Chrome asks once. Where they aren't available, nothing happens. */
+async function hideMain() {
+  if (typeof window.minimize !== "function") return;
+  try { await window.minimize(); }
+  catch (e) {
+    try { if (window.getScreenDetails) await window.getScreenDetails(); await window.minimize(); }  // asks for the permission, then retries
+    catch (e2) { console.warn("minimize", e2); }
+  }
+}
+function showMain() {
+  try { if (typeof window.restore === "function") window.restore().catch(() => {}); } catch (e) {}
+  try { window.focus(); } catch (e) {}
 }
 function renderPip() {
   if (!pipWin) return;
