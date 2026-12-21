@@ -96,10 +96,17 @@ hr{border:0;border-top:1px solid var(--line);margin:6px 0;width:100%}
 @media(max-width:600px){.now{grid-template-columns:1fr}.nowside{flex-direction:row}.ent{grid-template-columns:5.6em minmax(0,1fr) auto}.ent .h{display:none}.prow{grid-template-columns:auto minmax(0,1fr) auto}.prow .nm{grid-column:2}.prow .wbs{grid-column:2;grid-row:1}.prow .ed{grid-row:1/3;grid-column:3}.prow .dot{grid-row:1/3}table{font-size:14px}h1{font-size:26px}.row3{grid-template-columns:1fr 1fr}}
 
 /* floating mini timer */
-body.pip{padding:10px;min-height:0;overflow:auto}
-.mini{display:grid;gap:8px}
-.mini .clock{font-size:44px}.mini.run .clock{color:var(--pc,var(--redink))}
-.mini .job{font-size:15px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mini input{min-height:38px;padding:6px 8px}
-.mini .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
-.mini .pj{min-height:50px;padding:6px 8px;border-left-width:6px}.mini .pj b{font-size:14px}
+body.pip{padding:0;min-height:0;overflow:hidden auto;background:var(--bg)}
+.mini{display:grid}
+.strip{display:flex;align-items:center;gap:4px;height:64px;padding:0 6px 0 0}
+.strip .bar{align-self:stretch;width:6px;background:var(--pc);flex:none;margin-right:6px}
+.strip .info{flex:1;min-width:0;line-height:1.1}
+.mini .clock{font-size:26px;letter-spacing:-.03em}.mini.run .clock{color:var(--pc)}
+.mini .job{font-size:12px;font-weight:600;color:var(--mut);margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{flex:none;width:36px;height:36px;border:0;border-radius:6px;background:var(--soft);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.ib svg{width:18px;height:18px}.ib:hover{background:var(--line)}
+.ib.stop{color:var(--red)}
+.drawer{display:grid;gap:6px;padding:6px 8px 10px;border-top:1px solid var(--line)}
+.mini input{min-height:36px;padding:6px 8px;font-size:14px}
+.mini .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.mini .pj{min-height:46px;padding:5px 8px;border-left-width:6px}.mini .pj b{font-size:13px}.mini .pj span{font-size:12px}

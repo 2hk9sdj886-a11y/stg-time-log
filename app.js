@@ -1,6 +1,6 @@
 /* STG Time Log app. Local-first; Sync (sync.js) uploads to Supabase when signed in. */
 (function () {
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.4.0";
 const LS = "stg-time-data";
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -184,7 +184,7 @@ const canPip = "documentPictureInPicture" in window;
 let pipWin = null;
 async function popOut() {
   if (pipWin) return;
-  try { pipWin = await documentPictureInPicture.requestWindow({ width: 300, height: 440 }); }
+  try { pipWin = await documentPictureInPicture.requestWindow({ width: PIP_W, height: PIP_SMALL }); }
   catch (e) { toast("Couldn't open the mini timer"); return; }
   const d = pipWin.document;
   for (const ss of document.styleSheets) {
@@ -195,8 +195,10 @@ async function popOut() {
   d.body.className = "pip";
   d.body.addEventListener("click", ev => {
     const t = ev.target.closest("button"); if (!t) return;
-    if (t.dataset.start) startJob(t.dataset.start);
+    if (t.dataset.start) { pipOpen = false; startJob(t.dataset.start); renderPip(); pipSize(); }
     else if (t.dataset.a === "stop") stopJob();
+    else if (t.dataset.a === "more") { pipOpen = !pipOpen; renderPip(); pipSize(); }
+    else if (t.dataset.a === "full") { pipOpen = false; showMain(); pipWin.close(); }
   });
   d.body.addEventListener("input", ev => {
     if (ev.target.id !== "pnote") return;
@@ -210,7 +212,7 @@ async function popOut() {
   pipWin.setInterval(updateClocks, 1000);
   pipWin.setInterval(() => { if (navigator.onLine) Sync.now(); }, 10000);
   pipWin.addEventListener("focus", () => Sync.now());
-  pipWin.addEventListener("pagehide", () => { pipWin = null; render(); Sync.now(); showMain(); });
+  pipWin.addEventListener("pagehide", () => { pipWin = null; pipOpen = false; render(); Sync.now(); showMain(); });
   render();
   hideMain();
 }
@@ -229,15 +231,39 @@ function showMain() {
   try { if (typeof window.restore === "function") window.restore().catch(() => {}); } catch (e) {}
   try { window.focus(); } catch (e) {}
 }
+/* Slim strip by default (clock, job, three icon buttons). "Switch" opens the project list
+   and note box; picking a project folds it back to the strip. Chrome only lets the window
+   resize on a click, so the size changes happen in the click handler. */
+const PIP_W = 280, PIP_SMALL = 64, PIP_BIG = 360;
+let pipOpen = false;
+function pipSize() {
+  if (!pipWin) return;
+  try { pipWin.resizeTo(pipWin.outerWidth, (pipOpen ? PIP_BIG : PIP_SMALL) + (pipWin.outerHeight - pipWin.innerHeight)); } catch (e) {}
+}
+const ico = {
+  more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>',
+  less: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>',
+  full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg>'
+};
 function renderPip() {
   if (!pipWin) return;
   const d = pipWin.document, r = running(), rp = r && P(r.pid);
   if (d.activeElement && d.activeElement.id === "pnote") return;
-  d.body.innerHTML = `<div class="mini ${r ? "run" : ""}" ${r ? `style="--pc:${okColor(rp.color)}"` : ""}>
-    <div class="clock" id="pclock">${clockTxt(r)}</div>
-    <div class="job">${r ? `<span class="dot" style="background:${okColor(rp.color)}"></span>${esc(rp.wbs1)} · ${esc(rp.name)}` : "Not tracking"}</div>
-    ${r ? `<input id="pnote" placeholder="Note" value="${esc(r.note)}" autocomplete="off" aria-label="Note"><button type="button" class="btn red sm" data-a="stop">Stop</button>` : ""}
-    <div class="grid">${active().map(p => `<button type="button" class="pj ${r && r.pid === p.id ? "on" : ""}" style="--pc:${okColor(p.color)}" data-start="${esc(p.id)}"><b>${esc(p.wbs1)}</b><span>${esc(p.name)}</span></button>`).join("")}</div>
+  const col = r ? okColor(rp.color) : "var(--line)";
+  d.body.innerHTML = `<div class="mini ${r ? "run" : ""}" style="--pc:${col}">
+    <div class="strip">
+      <span class="bar"></span>
+      <div class="info"><div class="clock" id="pclock">${clockTxt(r)}</div>
+        <div class="job">${r ? `${esc(rp.wbs1)} · ${esc(rp.name)}` : "Not tracking"}</div></div>
+      <button type="button" class="ib" data-a="more" title="${pipOpen ? "Hide projects" : "Switch project"}" aria-label="${pipOpen ? "Hide projects" : "Switch project"}">${pipOpen ? ico.less : ico.more}</button>
+      ${r ? `<button type="button" class="ib stop" data-a="stop" title="Stop" aria-label="Stop">${ico.stop}</button>` : ""}
+      <button type="button" class="ib" data-a="full" title="Open full app" aria-label="Open full app">${ico.full}</button>
+    </div>
+    ${pipOpen ? `<div class="drawer">
+      ${r ? `<input id="pnote" placeholder="Note for this task" value="${esc(r.note)}" autocomplete="off" aria-label="Note">` : ""}
+      <div class="grid">${active().map(p => `<button type="button" class="pj ${r && r.pid === p.id ? "on" : ""}" style="--pc:${okColor(p.color)}" data-start="${esc(p.id)}"><b>${esc(p.wbs1)}</b><span>${esc(p.name)}</span></button>`).join("")}</div>
+    </div>` : ""}
   </div>`;
 }
 
